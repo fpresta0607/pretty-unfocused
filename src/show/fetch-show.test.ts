@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { buildFixtureShow } from './build-fixture-show.ts';
 import { fetchShow } from './fetch-show.ts';
 import { readFixture } from './read-fixture.ts';
 import { PODCAST_FEED_URL, SPOTIFY_SHOW_URL, YOUTUBE_FEED_URL } from './show-links.ts';
@@ -11,7 +12,9 @@ interface FakeFetchOptions {
   spotifyResponse?: Response;
   spotifyError?: Error;
   podcastResponse?: Response;
+  podcastError?: Error;
   youtubeResponse?: Response;
+  youtubeError?: Error;
   imageStatusByUrl?: ReadonlyMap<string, number>;
   onImageRequest?: (url: string, init: RequestInit | undefined) => Promise<void>;
 }
@@ -20,9 +23,15 @@ function createFakeFetch(options: FakeFetchOptions = {}): typeof fetch {
   return async (input, init) => {
     const url = String(input);
     if (url === PODCAST_FEED_URL) {
+      if (options.podcastError !== undefined) {
+        throw options.podcastError;
+      }
       return options.podcastResponse ?? new Response(readFixture('podcast-feed.xml'));
     }
     if (url === YOUTUBE_FEED_URL) {
+      if (options.youtubeError !== undefined) {
+        throw options.youtubeError;
+      }
       return options.youtubeResponse ?? new Response(readFixture('youtube-feed.xml'));
     }
     if (url === SPOTIFY_SHOW_URL) {
@@ -189,5 +198,74 @@ describe('fetchShow', () => {
     const fakeFetch = createFakeFetch({ podcastResponse: new Response(emptyPodcast) });
 
     await expect(fetchShow(fakeFetch)).rejects.toThrow('Podcast feed has no items');
+  });
+
+  describe('when a feed cannot be fetched', () => {
+    const NETWORK_ERROR = new TypeError('fetch failed');
+    const FALLBACK_NOTICE = 'so the published show data stands in for it';
+    const FAILURES: [string, FakeFetchOptions, string][] = [
+      ['a YouTube 503', { youtubeResponse: new Response('down', { status: 503 }) }, 'YouTube feed request failed with HTTP 503'],
+      ['a YouTube network error', { youtubeError: NETWORK_ERROR }, 'YouTube feed request failed: TypeError: fetch failed'],
+      ['a podcast 503', { podcastResponse: new Response('down', { status: 503 }) }, 'Podcast feed request failed with HTTP 503'],
+      ['a podcast network error', { podcastError: NETWORK_ERROR }, 'Podcast feed request failed: TypeError: fetch failed'],
+    ];
+
+    it.each(FAILURES)('warns about %s and builds from the published show', async (_label, options, failure) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      const show = await fetchShow(createFakeFetch(options), buildFixtureShow());
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(`${failure}, ${FALLBACK_NOTICE}`);
+      expect(show.episodes.length).toBeGreaterThan(0);
+    });
+
+    it.each(FAILURES)('throws on %s when nothing has been published', async (_label, options, failure) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      await expect(fetchShow(createFakeFetch(options))).rejects.toThrow(
+        `${failure}, and there is no published show to fall back to`,
+      );
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns about each feed and returns the published show when both fail', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const published = buildFixtureShow();
+      const fakeFetch = createFakeFetch({
+        podcastResponse: new Response('down', { status: 503 }),
+        youtubeError: NETWORK_ERROR,
+      });
+
+      const show = await fetchShow(fakeFetch, published);
+
+      expect(show).toBe(published);
+      expect(warn.mock.calls.map((call) => call[0])).toEqual([
+        `Podcast feed request failed with HTTP 503, ${FALLBACK_NOTICE}`,
+        `YouTube feed request failed: TypeError: fetch failed, ${FALLBACK_NOTICE}`,
+      ]);
+    });
+
+    it('skips the thumbnail checks and the Spotify lookup when both fail', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const fakeFetch = vi.fn<typeof fetch>(createFakeFetch({
+        podcastError: NETWORK_ERROR,
+        youtubeError: NETWORK_ERROR,
+      }));
+
+      await fetchShow(fakeFetch, buildFixtureShow());
+
+      expect(fakeFetch.mock.calls.map((call) => String(call[0]))).toEqual([PODCAST_FEED_URL, YOUTUBE_FEED_URL]);
+    });
+
+    it('does not look up the Spotify artwork when the podcast feed failed', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const fakeFetch = vi.fn<typeof fetch>(createFakeFetch({ podcastError: NETWORK_ERROR }));
+
+      await fetchShow(fakeFetch, buildFixtureShow());
+
+      expect(fakeFetch.mock.calls.map((call) => String(call[0]))).not.toContain(SPOTIFY_SHOW_URL);
+    });
   });
 });

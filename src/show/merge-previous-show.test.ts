@@ -99,6 +99,25 @@ describe('mergePreviousShow', () => {
     });
   });
 
+  it('keeps the date and the description that came with the YouTube video it restores', () => {
+    const podcastOnlyNow = makeEpisode('guid-9', '2026-03-09T09:00:00Z', {
+      title: 'Nine Things',
+      description: 'Podcast notes',
+    });
+    const withVideoBefore = makeVideoEpisode('video9', '2026-03-09T09:05:00Z', {
+      title: 'Nine Things',
+      description: 'Video notes',
+    });
+
+    const merged = mergePreviousShow(makeShow([podcastOnlyNow]), makeShow([withVideoBefore]));
+
+    expect(merged.episodes[0]).toMatchObject({
+      id: 'video9',
+      publishedAt: '2026-03-09T09:05:00Z',
+      description: 'Video notes',
+    });
+  });
+
   it('does not list an episode twice when its video arrived after its podcast release', () => {
     const withVideoNow = makeVideoEpisode('video8', '2026-03-09T09:05:00Z', { title: 'Eight Things' });
     const podcastOnlyBefore = makeEpisode('guid-8', '2026-03-09T09:00:00Z', { title: 'Eight Things' });

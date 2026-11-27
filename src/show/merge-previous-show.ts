@@ -19,6 +19,8 @@ function keepYoutubeVideo(current: Episode, previous: Episode): Episode {
   return {
     ...current,
     id: previous.id,
+    publishedAt: previous.publishedAt,
+    description: previous.description,
     youtubeUrl: previous.youtubeUrl,
     youtubeVideoId: previous.youtubeVideoId,
     thumbnail: previous.thumbnail,

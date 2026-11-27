@@ -1,3 +1,4 @@
+import { EMPTY_SHOW } from './empty-show.ts';
 import { fetchShow } from './fetch-show.ts';
 import { mergePreviousShow } from './merge-previous-show.ts';
 import { parseShowJson } from './parse-show-json.ts';
@@ -5,7 +6,6 @@ import { PREVIOUS_SHOW_URL } from './show-links.ts';
 import type { Show } from './show-types.ts';
 
 const USER_AGENT = 'pretty-unfocused-site-build (podcast website generator)';
-const EMPTY_SHOW: Show = { description: '', episodes: [], clips: [] };
 
 export async function fetchPreviousShow(fetchFunction: typeof fetch): Promise<Show> {
   const response = await fetchFunction(PREVIOUS_SHOW_URL, {
@@ -26,6 +26,7 @@ export async function fetchPreviousShow(fetchFunction: typeof fetch): Promise<Sh
 }
 
 export async function loadPublishedShow(fetchFunction: typeof fetch): Promise<Show> {
-  const [current, previous] = await Promise.all([fetchShow(fetchFunction), fetchPreviousShow(fetchFunction)]);
+  const previous = await fetchPreviousShow(fetchFunction);
+  const current = await fetchShow(fetchFunction, previous);
   return mergePreviousShow(current, previous);
 }
