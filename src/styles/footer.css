@@ -1,29 +1,55 @@
 .footer {
   --pad-top: 5.25rem;
-  --word-clear: calc(var(--round-size) + var(--space-3) * 2);
-  --footer-run: 60svh;
+  --word-clear: calc(var(--round-size) + var(--space-3) + 1.75rem);
+  --edge-rim: 4px;
+  --focus-ring: var(--gold);
   --stain-fill: var(--wine);
 
   z-index: 10;
+  display: flow-root;
   overflow-x: clip;
   isolation: isolate;
 }
 
+html[data-motion='on'] .footer {
+  min-block-size: 0;
+}
+
 .footer-pin {
-  position: sticky;
-  inset-block-start: 0;
   display: flex;
   flex-direction: column;
   min-block-size: 100svh;
   padding-block-start: var(--pad-top);
+  overflow-y: clip;
 }
 
-.footer-run {
-  block-size: 0;
+html[data-motion='on'] .footer-pin {
+  margin-block-start: -50svh;
 }
 
-html[data-motion='on'] .footer-run {
-  block-size: var(--footer-run);
+html[data-motion='on'] .footer::before {
+  content: '';
+  position: absolute;
+  inset: -100svh 0 0;
+  z-index: -2;
+  background: var(--wine);
+}
+
+html[data-motion='on'] .footer .stain-edge {
+  z-index: 1;
+  clip-path: inset(0 -20% 0);
+}
+
+html[data-motion='on'] .footer .stain-edge-fill {
+  display: none;
+}
+
+html[data-motion='on'] .footer .stain-edge-rim {
+  translate: 0 calc(var(--edge-rim) / 2);
+  fill: none;
+  stroke: var(--roast);
+  stroke-width: var(--edge-rim);
+  vector-effect: non-scaling-stroke;
 }
 
 html[data-motion='on']:has(.footer[data-stain-swept]) {
@@ -40,35 +66,14 @@ html:not([data-motion='on']) main > .section:last-child {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto;
+  align-content: space-between;
   grid-template-areas:
     'copy'
     'links'
     'note';
   row-gap: var(--space-4);
   padding-inline: var(--gutter);
-  translate: 0 calc(var(--stain-lift, 0px) * -1);
-}
-
-/* Touch screens scroll natively, so the stain's scripted lift stays off there; this lifts the headline with the stain on the compositor instead. */
-@supports (animation-timeline: view()) {
-  @media not all and (hover: hover) and (pointer: fine) {
-    html[data-motion='on'] .footer {
-      view-timeline: --footer-arrival block;
-    }
-
-    html[data-motion='on'] .footer-inner {
-      animation: footer-arrival linear both;
-      animation-timeline: --footer-arrival;
-      animation-range: entry 0% entry 100svh;
-    }
-  }
-}
-
-@keyframes footer-arrival {
-  50% {
-    translate: 0 calc(-25svh - var(--pad-top));
-  }
 }
 
 .footer-copy {
@@ -131,8 +136,9 @@ html:not([data-motion='on']) main > .section:last-child {
   color: var(--gold);
   font-family: var(--font-text);
   font-weight: 500;
-  font-size: clamp(1.5rem, 3.4vw, 3.5rem);
+  font-size: var(--size-h3);
   line-height: 1.2;
+  border-radius: 6px;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
@@ -162,6 +168,7 @@ html:not([data-motion='on']) main > .section:last-child {
   font-family: var(--font-display);
   font-size: clamp(1.5rem, 2.2vw, 3rem);
   line-height: 1;
+  border-radius: 6px;
   text-transform: uppercase;
   text-decoration: none;
   -webkit-text-stroke: var(--display-stroke) currentcolor;
@@ -183,13 +190,7 @@ html:not([data-motion='on']) main > .section:last-child {
 }
 
 .footer-word {
-  --word-room: 0.12em;
-
-  box-sizing: border-box;
-  block-size: calc(0.85em + var(--word-room) + var(--word-clear));
-  margin-block-start: calc(var(--word-room) * -1);
-  padding-block-start: var(--word-room);
-  overflow-y: clip;
+  margin-block-end: var(--word-clear);
   color: var(--cream);
   font-family: var(--font-display);
   font-size: var(--size-giant);
@@ -205,7 +206,6 @@ html:not([data-motion='on']) main > .section:last-child {
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  translate: 0 calc((1 - var(--footer-rise, 1)) * 125%);
 }
 
 .footer-word-text > span {
@@ -231,7 +231,7 @@ html:not([data-motion='on']) main > .section:last-child {
 }
 
 .footer[data-reveal='pending'] :is([data-footer='email'], [data-footer='link']) {
-  opacity: 0;
+  clip-path: inset(-2em 100% -2em 0px);
 }
 
 html[data-footer-in-view] .mini-card {
@@ -247,8 +247,8 @@ html[data-footer-in-view] .mini-card {
 
 @media (min-width: 600px) {
   .footer {
-    --pad-top: calc(var(--space-7) + var(--space-5) + var(--space-2));
-    --word-clear: 0px;
+    --pad-top: clamp(5.25rem, 14svh, 9.5rem);
+    --word-clear: 3.75rem;
   }
 
   .footer-inner {
@@ -257,7 +257,7 @@ html[data-footer-in-view] .mini-card {
     grid-template-areas:
       'copy links'
       'note note';
-    row-gap: var(--space-5);
+    row-gap: min(var(--space-5), 5svh);
   }
 
   .footer-links {
@@ -266,15 +266,11 @@ html[data-footer-in-view] .mini-card {
     text-align: end;
   }
 
-  html[data-footer-word] .frame-section {
-    opacity: 0;
-  }
-
   .footer-note {
     flex-direction: row;
     justify-content: space-between;
     gap: var(--space-3);
-    margin-block-end: var(--space-5);
+    margin-block-end: min(var(--space-5), 4svh);
   }
 }
 
@@ -301,6 +297,92 @@ html[data-footer-in-view] .mini-card {
   }
 
   .footer-note {
-    margin-block-end: var(--space-3);
+    margin-block-end: var(--space-2);
+  }
+}
+
+@media (min-width: 600px) and (orientation: portrait) {
+  .footer-heading {
+    font-size: min(14vw, 12svh);
+  }
+
+  .footer-script-line {
+    font-size: min(12.9vw, 11.1svh);
+  }
+
+  .footer-link {
+    font-size: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .footer-copy,
+  .footer-links {
+    align-self: center;
+  }
+}
+
+@media (min-width: 600px) and (max-height: 800px) {
+  .footer-heading {
+    font-size: min(var(--size-h2), 11svh);
+  }
+
+  .footer-script-line {
+    font-size: min(var(--size-script), 10.2svh);
+  }
+}
+
+@media (max-width: 599px) and (max-height: 600px) {
+  .footer {
+    --pad-top: 3.75rem;
+    --word-clear: calc(var(--round-size) + var(--space-3) + 1.625rem);
+  }
+
+  .footer-heading {
+    font-size: 2.5rem;
+  }
+
+  .footer-script-line {
+    font-size: 2.75rem;
+  }
+
+  .footer-inner {
+    row-gap: var(--space-2);
+  }
+
+  .footer-note {
+    margin-block-end: var(--space-2);
+  }
+
+  .footer-links {
+    gap: 0;
+  }
+
+  .footer-link {
+    min-block-size: 32px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 679px) {
+  .footer-note {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 599px) and (min-height: 701px) {
+  .footer-heading {
+    font-size: clamp(3rem, 17vw, 5.5rem);
+  }
+
+  .footer-script-line {
+    font-size: clamp(3.0625rem, 15.5vw, 5rem);
+  }
+}
+
+@media (max-width: 599px) and (min-height: 800px) {
+  .footer-links {
+    gap: var(--space-3);
+  }
+
+  .footer-link {
+    font-size: 1.75rem;
   }
 }
